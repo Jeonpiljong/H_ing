@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>홍지윤 음악 앱</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#FF6B6B">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+
+        .app-container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            padding: 30px 0;
+        }
+
+        header h1 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        header p {
+            opacity: 0.9;
+            font-size: 1rem;
+        }
+
+        .search-box {
+            background: rgba(255,255,255,0.2);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .api-key-input {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            margin-bottom: 10px;
+            background: rgba(255,255,255,0.9);
+            color: #333;
+        }
+
+        .search-btn {
+            width: 100%;
+            padding: 15px;
+            background: #FF6B6B;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+        }
+
+        .search-btn:hover {
+            background: #ff5252;
+            transform: translateY(-2px);
+        }
+
+        .search-btn:active {
+            transform: translateY(0);
+        }
+
+        .video-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .video-card {
+            background: rgba(255,255,255,0.15);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .video-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .video-thumbnail {
+            width: 100%;
+            aspect-ratio: 16/9;
+            object-fit: cover;
+        }
+
+        .video-info {
+            padding: 15px;
+        }
+
+        .video-title {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 8px;
+            line-height: 1.4;
+        }
+
+        .video-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            opacity: 0.8;
+        }
+
+        .player-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.95);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        .player-modal.active {
+            display: flex;
+        }
+
+        .player-container {
+            width: 100%;
+            max-width: 800px;
+            aspect-ratio: 16/9;
+            background: #000;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            font-size: 30px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .close-btn:hover {
+            background: rgba(255,255,255,0.4);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            font-size: 1.2rem;
+        }
+
+        .error-msg {
+            background: rgba(255,100,100,0.3);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .helper-text {
+            font-size: 0.85rem;
+            opacity: 0.8;
+            margin-top: 10px;
+            line-height: 1.6;
+        }
+
+        .helper-text a {
+            color: #FFD93D;
+            text-decoration: underline;
+        }
+
+        @media (max-width: 480px) {
+            header h1 {
+                font-size: 1.5rem;
+            }
+            
+            .app-container {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header>
+            <h1>🎵 홍지윤 음악 앱</h1>
+            <p>최신 노래를 바로 듣기</p>
+        </header>
+
+        <div class="search-box">
+            <input 
+                type="text" 
+                id="apiKey" 
+                class="api-key-input" 
+                placeholder="YouTube Data API 키를 입력하세요"
+            >
+            <button class="search-btn" onclick="searchVideos()">
+                🔍 최신 노래 검색하기
+            </button>
+            <p class="helper-text">
+                API 키가 필요합니다.<br>
+                <a href="https://console.cloud.google.com/apis/credentials" target="_blank">여기</a>에서 YouTube Data API v3 키를 발급받으세요.
+            </p>
+        </div>
+
+        <div id="errorContainer"></div>
+        <div id="videoList" class="video-list"></div>
+    </div>
+
+    <div id="playerModal" class="player-modal">
+        <button class="close-btn" onclick="closePlayer()">×</button>
+        <div id="playerContainer" class="player-container"></div>
+    </div>
+
+    <script>
+        let player = null;
+        
+        // YouTube IFrame API 로드
+        const tag = document.createElement('script');
+        tag.src = "https://www.youtube.com/iframe_api";
+        const firstScriptTag = document.getElementsByTagName('script')[0];
+        firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+
+        function onYouTubeIframeAPIReady() {
+            console.log('YouTube IFrame API ready');
+        }
+
+        async function searchVideos() {
+            const apiKey = document.getElementById('apiKey').value.trim();
+            const videoList = document.getElementById('videoList');
+            const errorContainer = document.getElementById('errorContainer');
+
+            if (!apiKey) {
+                showError('API 키를 입력해주세요.');
+                return;
+            }
+
+            videoList.innerHTML = '<div class="loading">🎵 동영상을 검색 중...</div>';
+            errorContainer.innerHTML = '';
+
+            try {
+                // 홍지윤 관련 최신 동영상 검색 (음악 관련 키워드 포함)
+                const query = '홍지윤 노래';
+                const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=20&q=${encodeURIComponent(query)}&type=video&order=date&key=${apiKey}`;
+
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.error) {
+                    throw new Error(data.error.message);
+                }
+
+                if (!data.items || data.items.length === 0) {
+                    videoList.innerHTML = '<div class="loading">검색 결과가 없습니다.</div>';
+                    return;
+                }
+
+                // 비디오 상세 정보 가져오기 (통계 정보 포함)
+                const videoIds = data.items.map(item => item.id.videoId).join(',');
+                const statsUrl = `https://www.googleapis.com/youtube/v3/videos?part=statistics,snippet&id=${videoIds}&key=${apiKey}`;
+                
+                const statsResponse = await fetch(statsUrl);
+                const statsData = await statsResponse.json();
+
+                displayVideos(statsData.items);
+
+            } catch (error) {
+                showError(`오류 발생: ${error.message}`);
+                videoList.innerHTML = '';
+            }
+        }
+
+        function displayVideos(videos) {
+            const videoList = document.getElementById('videoList');
+            videoList.innerHTML = '';
+
+            videos.forEach(video => {
+                const card = document.createElement('div');
+                card.className = 'video-card';
+                card.onclick = () => openPlayer(video.id);
+
+                const snippet = video.snippet;
+                const statistics = video.statistics;
+                const publishedAt = new Date(snippet.publishedAt);
+                const dateStr = publishedAt.toLocaleDateString('ko-KR', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric'
+                });
+
+                const viewCount = parseInt(statistics.viewCount || 0).toLocaleString('ko-KR');
+
+                card.innerHTML = `
+                    <img src="${snippet.thumbnails.high.url}" alt="${snippet.title}" class="video-thumbnail">
+                    <div class="video-info">
+                        <div class="video-title">${escapeHtml(snippet.title)}</div>
+                        <div class="video-meta">
+                            <span>📅 ${dateStr}</span>
+                            <span>👁️ ${viewCount}회</span>
+                        </div>
+                    </div>
+                `;
+
+                videoList.appendChild(card);
+            });
+        }
+
+        function openPlayer(videoId) {
+            const modal = document.getElementById('playerModal');
+            const container = document.getElementById('playerContainer');
+
+            if (player) {
+                player.loadVideoById(videoId);
+            } else {
+                player = new YT.Player('playerContainer', {
+                    height: '100%',
+                    width: '100%',
+                    videoId: videoId,
+                    playerVars: {
+                        'autoplay': 1,
+                        'rel': 0,
+                        'modestbranding': 1
+                    },
+                    events: {
+                        'onReady': onPlayerReady
+                    }
+                });
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function onPlayerReady(event) {
+            event.target.playVideo();
+        }
+
+        function closePlayer() {
+            const modal = document.getElementById('playerModal');
+            modal.classList.remove('active');
+            document.body.style.overflow = 'auto';
+            
+            if (player) {
+                player.stopVideo();
+            }
+        }
+
+        function showError(message) {
+            const errorContainer = document.getElementById('errorContainer');
+            errorContainer.innerHTML = `<div class="error-msg">⚠️ ${escapeHtml(message)}</div>`;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // API 키 저장 및 불러오기
+        window.addEventListener('load', () => {
+            const savedKey = localStorage.getItem('youtubeApiKey');
+            if (savedKey) {
+                document.getElementById('apiKey').value = savedKey;
+            }
+        });
+
+        document.getElementById('apiKey').addEventListener('change', (e) => {
+            localStorage.setItem('youtubeApiKey', e.target.value.trim());
+        });
+
+        // PWA 서비스 워커 등록
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js')
+                .then(() => console.log('Service Worker registered'))
+                .catch(err => console.error('SW registration failed:', err));
+        }
+    </script>
+</body>
+</html>
