@@ -74,6 +74,111 @@
             font-weight: bold;
             cursor: pointer;
             transition: transform 0.2s, background 0.2s;
+            margin-bottom: 10px;
+        }
+
+        .random-play-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .random-play-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .random-play-btn:active {
+            transform: translateY(0);
+        }
+
+        .random-play-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .control-panel {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .control-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .play-btn {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .pause-btn {
+            background: #FF9800;
+            color: white;
+        }
+
+        .next-btn {
+            background: #2196F3;
+            color: white;
+        }
+
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        .now-playing {
+            background: rgba(255,255,255,0.2);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            text-align: center;
+            display: none;
+        }
+
+        .now-playing.active {
+            display: block;
+        }
+
+        .now-playing-title {
+            font-size: 1.1rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+            line-height: 1.4;
+        }
+
+        .now-playing-info {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .playlist-info {
+            text-align: center;
+            padding: 15px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            margin-bottom: 15px;
         }
 
         .search-btn:hover {
@@ -214,7 +319,7 @@
     <div class="app-container">
         <header>
             <h1>🎵 홍지윤 음악 앱</h1>
-            <p>최신 노래를 바로 듣기</p>
+            <p>랜덤으로 노래를 감상하세요</p>
         </header>
 
         <div class="search-box">
@@ -225,12 +330,31 @@
                 placeholder="YouTube Data API 키를 입력하세요"
             >
             <button class="search-btn" onclick="searchVideos()">
-                🔍 최신 노래 검색하기
+                🔍 노래 목록 가져오기
+            </button>
+            <button id="randomPlayBtn" class="random-play-btn" onclick="startRandomPlay()" disabled>
+                🎲 랜덤 재생 시작
             </button>
             <p class="helper-text">
                 API 키가 필요합니다.<br>
                 <a href="https://console.cloud.google.com/apis/credentials" target="_blank">여기</a>에서 YouTube Data API v3 키를 발급받으세요.
             </p>
+        </div>
+
+        <div id="nowPlaying" class="now-playing">
+            <div class="now-playing-title" id="nowPlayingTitle">재생 중인 곡 없음</div>
+            <div class="now-playing-info">
+                <span id="nowPlayingIndex">0 / 0</span>
+                <span id="nowPlayingStatus">대기 중</span>
+            </div>
+            <div class="control-panel">
+                <button class="control-btn play-btn" onclick="togglePlay()">⏯️ 재생/일시정지</button>
+                <button class="control-btn next-btn" onclick="playNextRandom()">⏭️ 다음 곡</button>
+            </div>
+        </div>
+
+        <div id="playlistInfo" class="playlist-info" style="display: none;">
+            <strong>📋 플레이리스트:</strong> <span id="playlistCount">0</span>곡 로드됨
         </div>
 
         <div id="errorContainer"></div>
@@ -244,6 +368,10 @@
 
     <script>
         let player = null;
+        let videoPlaylist = [];
+        let currentVideoIndex = -1;
+        let isRandomPlaying = false;
+        let isPlaying = false;
         
         // YouTube IFrame API 로드
         const tag = document.createElement('script');
@@ -259,6 +387,9 @@
             const apiKey = document.getElementById('apiKey').value.trim();
             const videoList = document.getElementById('videoList');
             const errorContainer = document.getElementById('errorContainer');
+            const randomPlayBtn = document.getElementById('randomPlayBtn');
+            const playlistInfo = document.getElementById('playlistInfo');
+            const playlistCount = document.getElementById('playlistCount');
 
             if (!apiKey) {
                 showError('API 키를 입력해주세요.');
@@ -269,9 +400,9 @@
             errorContainer.innerHTML = '';
 
             try {
-                // 홍지윤 관련 최신 동영상 검색 (음악 관련 키워드 포함)
+                // 홍지윤 관련 동영상 검색 (음악 관련 키워드 포함)
                 const query = '홍지윤 노래';
-                const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=20&q=${encodeURIComponent(query)}&type=video&order=date&key=${apiKey}`;
+                const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=50&q=${encodeURIComponent(query)}&type=video&order=relevance&key=${apiKey}`;
 
                 const response = await fetch(url);
                 const data = await response.json();
@@ -293,7 +424,13 @@
                 const statsData = await statsResponse.json();
 
                 displayVideos(statsData.items);
-
+                
+                // 플레이리스트에 저장
+                videoPlaylist = statsData.items;
+                randomPlayBtn.disabled = videoPlaylist.length === 0;
+                playlistInfo.style.display = 'block';
+                playlistCount.textContent = videoPlaylist.length;
+                
             } catch (error) {
                 showError(`오류 발생: ${error.message}`);
                 videoList.innerHTML = '';
@@ -363,6 +500,79 @@
 
         function onPlayerReady(event) {
             event.target.playVideo();
+            isPlaying = true;
+            updateNowPlayingStatus();
+            
+            // 곡이 끝나면 자동으로 다음 랜덤 곡 재생
+            player.addEventListener('onStateChange', onPlayerStateChange);
+        }
+        
+        function onPlayerStateChange(event) {
+            // 비디오가 끝났을 때 (상태 0)
+            if (event.data === 0 && isRandomPlaying) {
+                setTimeout(() => playNextRandom(), 1000);
+            }
+            // 재생 중일 때
+            else if (event.data === 1) {
+                isPlaying = true;
+                updateNowPlayingStatus();
+            }
+            // 일시정지되었을 때
+            else if (event.data === 2) {
+                isPlaying = false;
+                updateNowPlayingStatus();
+            }
+        }
+
+        function startRandomPlay() {
+            if (videoPlaylist.length === 0) {
+                showError('재생할 노래가 없습니다. 먼저 노래 목록을 가져와주세요.');
+                return;
+            }
+            
+            isRandomPlaying = true;
+            document.getElementById('nowPlaying').classList.add('active');
+            playNextRandom();
+        }
+
+        function playNextRandom() {
+            if (videoPlaylist.length === 0) return;
+            
+            // 이전 인덱스와 다른 랜덤 인덱스 선택
+            let newIndex;
+            do {
+                newIndex = Math.floor(Math.random() * videoPlaylist.length);
+            } while (newIndex === currentVideoIndex && videoPlaylist.length > 1);
+            
+            currentVideoIndex = newIndex;
+            const video = videoPlaylist[currentVideoIndex];
+            
+            // Now Playing 업데이트
+            document.getElementById('nowPlayingTitle').textContent = video.snippet.title;
+            document.getElementById('nowPlayingIndex').textContent = `${currentVideoIndex + 1} / ${videoPlaylist.length}`;
+            updateNowPlayingStatus();
+            
+            // 플레이어 열기 및 재생
+            openPlayer(video.id);
+        }
+
+        function togglePlay() {
+            if (!player) return;
+            
+            if (isPlaying) {
+                player.pauseVideo();
+            } else {
+                player.playVideo();
+            }
+        }
+
+        function updateNowPlayingStatus() {
+            const statusEl = document.getElementById('nowPlayingStatus');
+            if (isRandomPlaying) {
+                statusEl.textContent = isPlaying ? '▶️ 재생 중' : '⏸️ 일시정지';
+            } else {
+                statusEl.textContent = '대기 중';
+            }
         }
 
         function closePlayer() {
